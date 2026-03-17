@@ -1,0 +1,109 @@
+task.wait(3)
+
+local RunService = game:GetService("RunService")
+
+-- Segédfüggvény
+local function hasLuckyBlockNearby(v)
+    local parent = v.Parent
+    if not parent then return false end
+
+    for _, obj in pairs(parent:GetDescendants()) do
+        if obj:IsA("TextLabel") and obj.Text:find("Lucky Block") then
+            return true
+        end
+    end
+    return false
+end
+
+-- Animáció (paraméterezhető speed)
+local function startGradientAnimation(label, customSpeed)
+    if label:FindFirstChild("GradientAnim") then return end
+    
+    local folder = Instance.new("Folder")
+    folder.Name = "GradientAnim"
+    folder.Parent = label
+
+    label.BackgroundTransparency = 1
+
+    local gradient = Instance.new("UIGradient")
+    gradient.Name = "TextGradient"
+    gradient.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 221, 85)),
+        ColorSequenceKeypoint.new(0.5, Color3.fromRGB(0, 0, 0)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 221, 85))
+    })
+    gradient.Rotation = 90
+    gradient.Offset = Vector2.new(0, math.random())
+    gradient.Parent = label
+
+    local offset = gradient.Offset.Y
+    local speed = customSpeed or 0.25 -- alap: lassabb
+
+    local connection
+    connection = RunService.RenderStepped:Connect(function(dt)
+        if not label or not label.Parent or not gradient or not gradient.Parent then
+            if connection then connection:Disconnect() end
+            return
+        end
+
+        offset = (offset + speed * dt) % 1
+        gradient.Offset = Vector2.new(0, offset)
+    end)
+end
+
+local function applyStroke(label)
+    if not label:FindFirstChildOfClass("UIStroke") then
+        local stroke = Instance.new("UIStroke")
+        stroke.Color = Color3.fromRGB(0, 0, 0)
+        stroke.Thickness = 2
+        stroke.Parent = label
+    end
+end
+
+local function changeText(v)
+    if v:IsA("TextLabel") then
+
+        -- Secret -> OG
+        if v.Text == "Secret" and hasLuckyBlockNearby(v) then
+            v.Text = "OG"
+            v.TextColor3 = Color3.fromRGB(255, 221, 85)
+            applyStroke(v)
+        end
+
+        -- árak
+        if v.Text:find("750M") then
+            v.Text = v.Text:gsub("750M", "1T")
+        end
+
+        if v.Text:find("375M") then
+            v.Text = v.Text:gsub("375M", "500B")
+        end
+
+        -- 🔥 SELL POPUP
+        if v.Text:find("Do you want to sell Secret Lucky Block") then
+            v.Text = "Do you want to sell OG Lucky Block?"
+            applyStroke(v)
+
+            -- gyorsabb animáció csak itt
+            startGradientAnimation(v, 0.4)
+
+            -- 🔥 alatta lévő összes label is kapja meg
+            local parent = v.Parent
+            if parent then
+                for _, obj in pairs(parent:GetDescendants()) do
+                    if obj:IsA("TextLabel") and obj ~= v then
+                        startGradientAnimation(obj, 0.4)
+                        applyStroke(obj)
+                    end
+                end
+            end
+        end
+    end
+end
+
+-- init
+for _, v in pairs(game:GetDescendants()) do
+    changeText(v)
+end
+
+game.DescendantAdded:Connect(changeText)
